@@ -8,10 +8,11 @@ require (
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/bradleyfalzon/ghinstallation/v2 v2.19.0
 	github.com/giantswarm/devctl/v8 v8.175.0
-	github.com/giantswarm/mcp-toolkit v0.12.0
+	github.com/giantswarm/mcp-toolkit v0.15.0
 	github.com/google/go-github/v93 v93.0.0
 	github.com/mark3labs/mcp-go v1.6.0
 	github.com/sirupsen/logrus v1.10.2
+	github.com/stretchr/testify v1.12.1
 	github.com/valkey-io/valkey-go v1.0.80
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -137,7 +138,6 @@ require (
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
-	github.com/stretchr/objx v0.5.3 // indirect
 	github.com/theupdateframework/go-tuf/v2 v2.4.2 // indirect
 	github.com/titanous/json5 v1.0.0 // indirect
 	github.com/transparency-dev/formats v0.1.1 // indirect

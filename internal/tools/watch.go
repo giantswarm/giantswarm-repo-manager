@@ -12,7 +12,7 @@ import (
 	"github.com/giantswarm/devctl/v8/pkg/circleciclient"
 	"github.com/giantswarm/devctl/v8/pkg/reposetup"
 	"github.com/giantswarm/devctl/v8/pkg/reposetup/reconcile"
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/google/go-github/v93/github"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
@@ -132,7 +132,7 @@ type WatchRelease struct {
 
 func (t *tools) registerWatch(s *mcpserver.MCPServer) {
 	s.AddTool(mcp.NewTool(ToolWatchRepository,
-		tooldesc.Describe("After create_repository, follow the new repository until ready or a phase fails. Call again while changed or pending.",
+		tooldescmcpgo.Describe("After create_repository, follow the new repository until ready or a phase fails. Call again while changed or pending.",
 			"Phases: declared, merged, created, scaffolded, setUp, released. Returns when ready, when a phase fails (failure says why; the watch ends), "+
 				"when a phase completes (changed: true — tell the person) or at timeout (pending names the phase); pendingReason says what is awaited. "+
 				"A repository without a release (withoutRelease: true) is ready once set up. "+

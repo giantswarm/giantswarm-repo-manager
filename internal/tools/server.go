@@ -14,8 +14,8 @@ import (
 
 	"github.com/giantswarm/devctl/v8/pkg/circleciclient"
 	"github.com/giantswarm/devctl/v8/pkg/reposetup"
-	"github.com/giantswarm/mcp-toolkit/brand"
-	"github.com/giantswarm/mcp-toolkit/tooldesc"
+	brandmcpgo "github.com/giantswarm/mcp-toolkit/brand/mcpgo"
+	tooldescmcpgo "github.com/giantswarm/mcp-toolkit/tooldesc/mcpgo"
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
@@ -127,14 +127,14 @@ func (ts *Tools) MCPServer() *mcpserver.MCPServer {
 	d, t := ts.t.d, ts.t
 	s := mcpserver.NewMCPServer(ToolPrefix, d.Version,
 		mcpserver.WithToolCapabilities(false),
-		brand.WithGiantSwarmIcon(),
+		brandmcpgo.WithGiantSwarmIcon(),
 		mcpserver.WithInstructions("Giant Swarm's repository set-up service. The team files in giantswarm/github (repositories/team-*.yaml) declare every repository's desired state; "+
 			"writes go through team-file pull requests opened as you, which the reconciler applies once merged; align_repository dispatches the reconciler "+
 			"directly and approve_change approves a pull request. The inventory (list_repositories, get_repository) "+
 			"records each repository's declaration, GitHub state, set-up state and findings. get_info says who you are and which declaration values are allowed."),
 	)
 	s.AddTool(mcp.NewTool(ToolGetInfo,
-		tooldesc.Describe("Who you are here, whether you can write, and the allowed componentType, flavour, language, visibility, lifecycle.",
+		tooldescmcpgo.Describe("Who you are here, whether you can write, and the allowed componentType, flavour, language, visibility, lifecycle.",
 			"Call it before composing a declaration, or when a call is refused for access. Also reports the service's version and configuration: "+
 				"team files, inventory, CircleCI, team reviews, engine and schema origin."),
 		readOnly(),

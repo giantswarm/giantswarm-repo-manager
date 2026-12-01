@@ -143,8 +143,8 @@ github.com/giantswarm/devctl/v8 v8.176.1 h1:7bAzF5Ifb35uF/IMADmtXALp+1gbHg8V8CNN
 github.com/giantswarm/devctl/v8 v8.176.1/go.mod h1:BFcJRy0TXzrEeLerkH+fPWQp6hWGR9uQoDjFyGTmlVg=
 github.com/giantswarm/go-selfupdate v1.7.7 h1:VU9EUr+VRlnd/XRPNLy4SVnObdqwuXE7Fnz5mBE88SQ=
 github.com/giantswarm/go-selfupdate v1.7.7/go.mod h1:nqRW1Io8Ixo3x8tSnLKkpfenWn2PRf/Zcu548PZp780=
-github.com/giantswarm/mcp-toolkit v0.15.0 h1:ls2oTnLpefo9r0CYi2cvLcpDUiLUQQg37VXKRzU+7JE=
-github.com/giantswarm/mcp-toolkit v0.15.0/go.mod h1:5UaRc33/2JVBwtZKEnKxb9wIb5WixKHMEXDH8FLHrzo=
+github.com/giantswarm/mcp-toolkit v0.16.0 h1:YOY/Kx3OOExfuDE2NrQlu5iRhv6K5GWR8ZXoYCoBqMk=
+github.com/giantswarm/mcp-toolkit v0.16.0/go.mod h1:1xB75s1MpJPDHLvLJU0+Fc7fw+8NR3O8A+AMLgfuXaE=
 github.com/giantswarm/microerror v0.4.1 h1:WMiD7HQASoUA9lZzPlPK+erCEOJ0uT4cyo18VfCXHD0=
 github.com/giantswarm/microerror v0.4.1/go.mod h1:URFj0gFCmZihjya6saQCXxslBrgctXb4NsXYHB5JdrI=
 github.com/giantswarm/micrologger v1.1.2 h1:dNmnGZgAT0rnZkpc2ivj1shJ3Stnnjsy7jIi84//Jqc=

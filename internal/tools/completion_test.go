@@ -442,3 +442,40 @@ func TestCompletionsLeaveReleaseFindingsToTheWatch(t *testing.T) {
 		t.Errorf("an unchecked release stays the run's news:\ngot  %q\nwant %q", got, testMissedTagText)
 	}
 }
+
+// TestARetriedChangeSentenceKeepsItsIdempotencyKey: the run that tells the
+// change sentence again after the gateway gave no answer sends the key of the
+// first try, so a gateway that did post it the first time does not post it
+// twice.
+func TestARetriedChangeSentenceKeepsItsIdempotencyKey(t *testing.T) {
+	rec := record(change(inventory.ChangeCreated))
+	var keys []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		keys = append(keys, r.Header.Get("Idempotency-Key"))
+		if len(keys) == 1 {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(review.Posted{Channel: testNotices.ID, TS: "1.2"})
+	}))
+	t.Cleanup(srv.Close)
+	tokenFile := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(tokenFile, []byte("sa-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	client, err := review.New(review.Config{BaseURL: srv.URL, TokenFile: tokenFile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := &Tools{t: &tools{d: Deps{Log: slog.New(slog.NewTextHandler(new(bytes.Buffer), nil)), Review: client}}}
+	if _, err := ts.tell(context.Background(), rec, testTeam, testNotices, Completions(rec)); err == nil {
+		t.Fatal("the first try was not refused")
+	}
+	if _, err := ts.tell(context.Background(), rec, testTeam, testNotices, Completions(rec)); err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != 2 || keys[0] == "" || keys[0] != keys[1] {
+		t.Errorf("keys: %q", keys)
+	}
+}

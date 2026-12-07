@@ -4,11 +4,19 @@
 // buttons. The gateway admits this pod's projected ServiceAccount token
 // (audience klaus-gateway) through a TokenReview; the file is read per call
 // because the kubelet rotates it.
+//
+// An ask or notice that carries an IdempotencyKey is sent with the
+// Idempotency-Key header (draft-ietf-httpapi-idempotency-key-header): the
+// gateway posts it once however often it is sent, so the client sends it again
+// after a lost answer, and a caller that posts it again on its next run reuses
+// the key.
 package review
 
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +24,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -95,6 +104,21 @@ func (c *Client) Audience() string {
 	return c.cfg.Audience
 }
 
+// sendAttempts bounds how often a request with an Idempotency-Key is sent, and
+// retryWaitMax the wait between two sends.
+const (
+	sendAttempts = 3
+	retryWaitMax = 5 * time.Second
+)
+
+// NewIdempotencyKey is the Idempotency-Key of one action, named by parts that
+// are the same every time the action is posted (what it is about and why):
+// the SHA-256 of the parts, hex encoded, within the gateway's 128 bytes.
+func NewIdempotencyKey(parts ...string) string {
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])
+}
+
 // Approve is the tool the Approve button calls as the clicking member.
 type Approve struct {
 	Tool      string         `json:"tool"`
@@ -110,6 +134,9 @@ type Ask struct {
 	Approve Approve `json:"approve"`
 	// ChannelName is Channel's name, for the text of a redirected ask.
 	ChannelName string `json:"-"`
+	// IdempotencyKey, when set, makes the ask safe to send again
+	// (NewIdempotencyKey).
+	IdempotencyKey string `json:"-"`
 }
 
 // Notice is a message without buttons.
@@ -120,6 +147,9 @@ type Notice struct {
 	Link    string `json:"link,omitempty"`
 	// ChannelName is Channel's name, for the text of a redirected notice.
 	ChannelName string `json:"-"`
+	// IdempotencyKey, when set, makes the notice safe to send again
+	// (NewIdempotencyKey).
+	IdempotencyKey string `json:"-"`
 }
 
 // Posted is the gateway's 201 answer.
@@ -132,13 +162,13 @@ type Posted struct {
 // Review posts an ask.
 func (c *Client) Review(ctx context.Context, a Ask) (*Posted, error) {
 	a.Channel, a.Text = c.route(a.Channel, a.ChannelName, a.Text)
-	return c.post(ctx, "/reviews", a)
+	return c.post(ctx, "/reviews", a, a.IdempotencyKey)
 }
 
 // Notify posts a notice.
 func (c *Client) Notify(ctx context.Context, n Notice) (*Posted, error) {
 	n.Channel, n.Text = c.route(n.Channel, n.ChannelName, n.Text)
-	return c.post(ctx, "/notices", n)
+	return c.post(ctx, "/notices", n, n.IdempotencyKey)
 }
 
 // route is where a message goes and what it says: the channel and text as
@@ -152,7 +182,10 @@ func (c *Client) route(channel, name, text string) (string, string) {
 	return c.debug, text + " (for #" + name + ")"
 }
 
-func (c *Client) post(ctx context.Context, path string, body any) (*Posted, error) {
+// post sends body to path once, or, with a key, up to sendAttempts times
+// while the answer is lost or the gateway says to come back: a request still
+// running under the key (409) or a store that did not answer (503).
+func (c *Client) post(ctx context.Context, path string, body any, key string) (*Posted, error) {
 	if c == nil {
 		return nil, ErrNotConfigured
 	}
@@ -164,24 +197,63 @@ func (c *Client) post(ctx context.Context, path string, body any) (*Posted, erro
 	if err != nil {
 		return nil, err
 	}
+	attempts := 1
+	if key != "" {
+		attempts = sendAttempts
+	}
+	for attempt := 1; ; attempt++ {
+		p, wait, err := c.send(ctx, path, b, strings.TrimSpace(string(tok)), key)
+		if err == nil || wait < 0 || attempt == attempts {
+			return p, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(wait):
+		}
+	}
+}
+
+// send makes one request. wait is how long to wait before sending it again,
+// negative when sending it again cannot change the answer.
+func (c *Client) send(ctx context.Context, path string, b []byte, token, key string) (*Posted, time.Duration, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(c.cfg.BaseURL, "/")+path, bytes.NewReader(b))
 	if err != nil {
-		return nil, err
+		return nil, -1, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(tok)))
+	req.Header.Set("Authorization", "Bearer "+token)
+	if key != "" {
+		req.Header.Set("Idempotency-Key", strconv.Quote(key))
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("team-review: POST %s: %w", path, err)
+		return nil, time.Second, fmt.Errorf("team-review: POST %s: %w", path, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode != http.StatusCreated {
-		return nil, fmt.Errorf("team-review: POST %s answered %d: %s", path, resp.StatusCode, strings.TrimSpace(string(data)))
+		err := fmt.Errorf("team-review: POST %s answered %d: %s", path, resp.StatusCode, strings.TrimSpace(string(data)))
+		switch resp.StatusCode {
+		case http.StatusConflict, http.StatusServiceUnavailable:
+			return nil, retryAfter(resp.Header.Get("Retry-After")), err
+		default:
+			return nil, -1, err
+		}
 	}
 	var p Posted
 	if err := json.Unmarshal(data, &p); err != nil {
-		return nil, fmt.Errorf("team-review: decode answer: %w", err)
+		return nil, -1, fmt.Errorf("team-review: decode answer: %w", err)
 	}
-	return &p, nil
+	return &p, 0, nil
+}
+
+// retryAfter reads a Retry-After of delay-seconds (RFC 9110 section 10.2.3),
+// one second when there is none, at most retryWaitMax.
+func retryAfter(v string) time.Duration {
+	secs, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || secs < 1 {
+		return time.Second
+	}
+	return min(time.Duration(secs)*time.Second, retryWaitMax)
 }

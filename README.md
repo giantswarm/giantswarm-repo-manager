@@ -142,7 +142,10 @@ without `notices` is refused, and nothing stands in for a missing channel. Messa
 Naming `asks` is the team's opt-in: a team whose file has no `asks`, or no file, hears nothing from
 repository set-up, notices included. `reviews.debugChannel` (a channel ID) redirects every ask and notice
 for a test round, the text closing with the team's channel name. Authentication is this pod's projected ServiceAccount token
-(audience `klaus-gateway`). An undelivered ask is reported in the result; approving on GitHub is equivalent.
+(audience `klaus-gateway`). Every ask and notice carries an `Idempotency-Key` named after what it is posted for
+(the pull request, the run, the release), so the client sends it again after a lost answer and a later run that
+posts it again reuses the key: the gateway posts it to Slack once. An undelivered ask is reported in the result;
+approving on GitHub is equivalent.
 
 ## The pattern
 

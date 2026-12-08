@@ -14,6 +14,7 @@ import (
 const (
 	teamChannel   = "team-x"
 	teamChannelID = "C0TEAMX00001"
+	postedID      = "review-1"
 	standupID     = "C0STANDUPX01"
 	debugID       = "C0DEBUGX0001"
 	token         = "sa-token"
@@ -46,7 +47,7 @@ func gateway(t *testing.T) (*Client, *[]posted, func(Config) (*Client, error)) {
 		}
 		got = append(got, posted{Path: r.URL.Path, Body: body})
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(Posted{ID: "review-1", Channel: body["channel"].(string), TS: "1.2"})
+		_ = json.NewEncoder(w).Encode(Posted{ID: postedID, Channel: body["channel"].(string), TS: "1.2"})
 	}))
 	t.Cleanup(srv.Close)
 	tokenFile := filepath.Join(t.TempDir(), "token")
@@ -90,7 +91,7 @@ func TestNewRefusesADebugChannelWithoutID(t *testing.T) {
 func TestDeliveryUnchangedWithoutDebugChannel(t *testing.T) {
 	c, got, _ := gateway(t)
 	ctx := context.Background()
-	if p, err := c.Review(ctx, Ask{Team: teamChannel, Channel: teamChannelID, Text: hello, Approve: Approve{Tool: approveTool}}); err != nil || p.ID != "review-1" || p.Channel != teamChannelID {
+	if p, err := c.Review(ctx, Ask{Team: teamChannel, Channel: teamChannelID, Text: hello, Approve: Approve{Tool: approveTool}}); err != nil || p.ID != postedID || p.Channel != teamChannelID {
 		t.Fatalf("Review: %+v %v", p, err)
 	}
 	if _, err := c.Notify(ctx, Notice{Team: teamChannel, Channel: standupID, Text: hello}); err != nil {

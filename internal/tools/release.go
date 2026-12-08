@@ -55,7 +55,8 @@ func (ts *Tools) Released(ctx context.Context, rec *inventory.Record) (told stri
 		t.d.Log.Warn("release notice not delivered", "repository", rec.Repository, "team", team, "reason", err.Error())
 		return "", false
 	}
-	if _, err := t.d.Review.Notify(ctx, review.Notice{Team: team, Channel: channel.ID, ChannelName: channel.Name, Text: n.Text, Link: n.Link}); err != nil {
+	if _, err := t.d.Review.Notify(ctx, review.Notice{Team: team, Channel: channel.ID, ChannelName: channel.Name, Text: n.Text, Link: n.Link,
+		IdempotencyKey: review.NewIdempotencyKey("release", rec.Repository, rec.Setup.Release.Tag, n.Text)}); err != nil {
 		t.d.Log.Warn("release notice not delivered", "repository", rec.Repository, "team", team, "error", err)
 		return "", false
 	}

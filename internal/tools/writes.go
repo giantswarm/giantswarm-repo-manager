@@ -257,10 +257,10 @@ func (t *tools) commit(ctx context.Context, p *person, pl *Plan) (*Committed, er
 	}
 	out := &Committed{PullRequest: pr}
 	if pl.Ask != nil {
-		out.Ask = t.deliver(ctx, pl.Ask, pr, true)
+		out.Ask = t.deliver(ctx, pl.Ask, pr, true, review.NewIdempotencyKey("pull-request-opened", pr.URL, "ask"))
 	}
 	if pl.Notice != nil {
-		out.Notice = t.deliver(ctx, pl.Notice, pr, false)
+		out.Notice = t.deliver(ctx, pl.Notice, pr, false, review.NewIdempotencyKey("pull-request-opened", pr.URL, "notice"))
 	}
 	if pl.kind != "" {
 		out.PendingRun = t.expectRun(ctx, p, pl.Repository, pl.kind, pr)
@@ -315,9 +315,10 @@ func (t *tools) putExpectedRun(ctx context.Context, rec *inventory.Record) error
 	return nil
 }
 
-// deliver posts a planned message; a failure is reported, not fatal — the
-// pull request exists and approving on GitHub is equivalent (PRD D6).
-func (t *tools) deliver(ctx context.Context, m *PlannedMessage, pr *teamfiles.PullRequest, ask bool) *Delivery {
+// deliver posts a planned message under key, the Idempotency-Key of what it
+// is posted for; a failure is reported, not fatal — the pull request exists
+// and approving on GitHub is equivalent (PRD D6).
+func (t *tools) deliver(ctx context.Context, m *PlannedMessage, pr *teamfiles.PullRequest, ask bool, key string) *Delivery {
 	d := &Delivery{Team: m.Team, Channel: m.Channel, ChannelName: m.ChannelName}
 	if !m.Deliverable {
 		d.Error = m.Reason
@@ -331,9 +332,9 @@ func (t *tools) deliver(ctx context.Context, m *PlannedMessage, pr *teamfiles.Pu
 	var err error
 	if ask {
 		posted, err = t.d.Review.Review(ctx, review.Ask{Team: m.Team, Channel: m.Channel, ChannelName: m.ChannelName, Text: text, Link: pr.URL,
-			Approve: review.Approve{Tool: "x_" + ToolPrefix + "_" + ToolApproveChange, Arguments: map[string]any{argPullRequest: pr.Number, ArgMode: string(ModeCommit)}}})
+			Approve: review.Approve{Tool: "x_" + ToolPrefix + "_" + ToolApproveChange, Arguments: map[string]any{argPullRequest: pr.Number, ArgMode: string(ModeCommit)}}, IdempotencyKey: key})
 	} else {
-		posted, err = t.d.Review.Notify(ctx, review.Notice{Team: m.Team, Channel: m.Channel, ChannelName: m.ChannelName, Text: text, Link: pr.URL})
+		posted, err = t.d.Review.Notify(ctx, review.Notice{Team: m.Team, Channel: m.Channel, ChannelName: m.ChannelName, Text: text, Link: pr.URL, IdempotencyKey: key})
 	}
 	if err != nil {
 		d.Error = err.Error()

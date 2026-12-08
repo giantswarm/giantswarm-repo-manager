@@ -39,7 +39,7 @@ func scriptedGateway(t *testing.T, script ...int) (*Client, func() []sent) {
 		}
 		w.WriteHeader(status)
 		if status == http.StatusCreated {
-			_, _ = io.WriteString(w, `{"id":"review-1","channel":"`+teamChannelID+`","ts":"1.2"}`)
+			_, _ = io.WriteString(w, `{"id":"`+postedID+`","channel":"`+teamChannelID+`","ts":"1.2"}`)
 		}
 	}))
 	t.Cleanup(srv.Close)
@@ -81,7 +81,7 @@ func TestWithAKeyTheRequestIsSentAgain(t *testing.T) {
 	c, got := scriptedGateway(t, http.StatusConflict, http.StatusServiceUnavailable)
 	key := NewIdempotencyKey("pull-request-opened", "https://example.invalid/pr/1", "ask")
 	p, err := c.Review(context.Background(), Ask{Team: teamChannel, Channel: teamChannelID, Text: hello, Approve: Approve{Tool: approveTool}, IdempotencyKey: key})
-	if err != nil || p.ID != "review-1" {
+	if err != nil || p.ID != postedID {
 		t.Fatalf("Review: %+v %v", p, err)
 	}
 	s := got()

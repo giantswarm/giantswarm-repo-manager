@@ -7,6 +7,7 @@ import (
 	"github.com/google/go-github/v93/github"
 
 	"github.com/giantswarm/giantswarm-repo-manager/internal/inventory"
+	"github.com/giantswarm/giantswarm-repo-manager/internal/review"
 	"github.com/giantswarm/giantswarm-repo-manager/internal/teamfiles"
 )
 
@@ -51,7 +52,8 @@ func (ts *Tools) Conflicted(ctx context.Context, rec *inventory.Record, pr *gith
 	}
 	text := fmt.Sprintf("%s's approved %s pull request for %s conflicts with %s: a neighbouring entry changed first, and it cannot merge as it stands. Approve re-renders it on %s as you and lands it.%s",
 		p.By, inventory.PullRequestNoun(p.Kind), rec.Repository, repo.Ref, repo.Ref, decides(team, p.By))
-	d := t.deliver(ctx, t.message(ctx, repo, team, text, true), &teamfiles.PullRequest{Number: p.PullRequest.Number, URL: p.PullRequest.URL}, true)
+	d := t.deliver(ctx, t.message(ctx, repo, team, text, true), &teamfiles.PullRequest{Number: p.PullRequest.Number, URL: p.PullRequest.URL}, true,
+		review.NewIdempotencyKey("pull-request-conflict", p.PullRequest.URL, pr.GetHead().GetSHA()))
 	if !d.Delivered {
 		log.Warn("conflicting pull request: ask not delivered", "team", team, "error", d.Error)
 		return

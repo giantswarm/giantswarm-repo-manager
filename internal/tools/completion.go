@@ -92,7 +92,8 @@ func (ts *Tools) tell(ctx context.Context, rec *inventory.Record, team string, c
 			t.d.Log.Info("change already told", "repository", rec.Repository, "team", team, "run", run.RunURL)
 			continue
 		}
-		if _, err := t.d.Review.Notify(ctx, review.Notice{Team: team, Channel: channel.ID, ChannelName: channel.Name, Text: m.Text, Link: m.Link}); err != nil {
+		if _, err := t.d.Review.Notify(ctx, review.Notice{Team: team, Channel: channel.ID, ChannelName: channel.Name, Text: m.Text, Link: m.Link,
+			IdempotencyKey: review.NewIdempotencyKey("completion", rec.Repository, run.RunURL, m.Text)}); err != nil {
 			t.d.Log.Warn("completion message not delivered", "repository", rec.Repository, "team", team, "error", err)
 			if m.Change {
 				notTold = err

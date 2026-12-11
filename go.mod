@@ -10,7 +10,7 @@ require (
 	github.com/giantswarm/devctl/v8 v8.180.5
 	github.com/giantswarm/mcp-toolkit v0.21.0
 	github.com/google/go-github/v93 v93.0.0
-	github.com/mark3labs/mcp-go v1.8.0
+	github.com/mark3labs/mcp-go v1.9.0
 	github.com/sirupsen/logrus v1.10.2
 	github.com/stretchr/testify v1.12.1
 	github.com/valkey-io/valkey-go v1.0.80

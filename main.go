@@ -29,6 +29,7 @@ import (
 
 	"github.com/giantswarm/devctl/v8/pkg/circleciclient"
 	"github.com/giantswarm/devctl/v8/pkg/reposetup"
+	"github.com/giantswarm/mcp-toolkit/httpx"
 
 	"github.com/giantswarm/giantswarm-repo-manager/internal/collect"
 	"github.com/giantswarm/giantswarm-repo-manager/internal/gh"
@@ -194,7 +195,7 @@ func run(ctx context.Context, o *options, log *slog.Logger) error {
 		return sweepOnce(ctx, deps.Collector)
 	}
 
-	cfg := server.Config{Addr: o.listen, MCPPath: o.mcpPath, ShutdownDelay: o.shutdownDelay}
+	cfg := server.Config{Addr: o.listen, MCPPath: o.mcpPath, ShutdownDelay: o.shutdownDelay, Origins: httpx.OriginPolicyFromEnv()}
 	if store != nil {
 		cfg.Ready = store.Ping
 	}

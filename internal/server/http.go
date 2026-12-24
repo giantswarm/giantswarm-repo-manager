@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/giantswarm/mcp-toolkit/httpx"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 )
 
@@ -35,6 +36,11 @@ type Config struct {
 	// endpoints, so a rollout's old pod refuses no connection the network
 	// still routes to it. 0 closes at once.
 	ShutdownDelay time.Duration
+	// Origins names the Host values a proxy in front of the listener keeps
+	// and the browser origins trusted on the MCP endpoint
+	// (httpx.OriginPolicyFromEnv). Empty: same-origin browsers and clients
+	// without browser headers only.
+	Origins httpx.OriginPolicy
 }
 
 // Server is the assembled HTTP server.
@@ -83,8 +89,12 @@ func New(cfg Config, mcpSrv *mcpserver.MCPServer, log *slog.Logger) (*Server, er
 	}
 	// mcp-go reads a POST body whole before validating it (CVE-2026-108859):
 	// the bound keeps that read small.
-	mcpHandler := mcpserver.NewStreamableHTTPServer(mcpSrv, mcpserver.WithEndpointPath(cfg.MCPPath))
-	mux.Handle(cfg.MCPPath, http.MaxBytesHandler(s.protect(mcpHandler), maxMCPBodyBytes))
+	mcpHandler := mcpserver.NewStreamableHTTPServer(mcpSrv, mcpserver.WithEndpointPath(cfg.MCPPath), mcpserver.WithAllowedHosts(cfg.Origins.AllowedHosts...))
+	protected, err := httpx.ProtectOriginWith(s.protect(mcpHandler), cfg.Origins)
+	if err != nil {
+		return nil, fmt.Errorf("MCP origin policy: %w", err)
+	}
+	mux.Handle(cfg.MCPPath, http.MaxBytesHandler(protected, maxMCPBodyBytes))
 
 	s.http = &http.Server{
 		Addr:              cfg.Addr,

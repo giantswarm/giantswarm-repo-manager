@@ -295,6 +295,26 @@ func TestADeletedEntryIsTheRecord(t *testing.T) {
 	}
 }
 
+// TestStartSweepIsRunningOnReturn: a started sweep is running as soon as
+// StartSweep returns, so a second start is refused, however soon it comes.
+func TestStartSweepIsRunningOnReturn(t *testing.T) {
+	st := newStack(t)
+	st.checker.hold = make(chan struct{})
+	if !st.col.StartSweep() {
+		t.Fatal("the first sweep did not start")
+	}
+	if st.col.StartSweep() {
+		t.Error("a second sweep started while the first runs")
+	}
+	close(st.checker.hold)
+	for deadline := time.Now().Add(10 * time.Second); st.col.Running(); {
+		if time.Now().After(deadline) {
+			t.Fatal("the held sweep did not finish")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
 // TestSweepInventoryForTheOwningTeams: sweep_inventory starts the sweep for a
 // member of a configured team; while it runs a second call says so and
 // carries the last summary; a non-member is refused in approve_change's

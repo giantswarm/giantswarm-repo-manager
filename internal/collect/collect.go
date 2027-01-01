@@ -203,6 +203,11 @@ func (c *Collector) Sweep(ctx context.Context) (*inventory.SweepSummary, error) 
 		return nil, ErrSweepRunning
 	}
 	defer c.running.Store(false)
+	return c.sweep(ctx)
+}
+
+// sweep is Sweep for the caller that set running.
+func (c *Collector) sweep(ctx context.Context) (*inventory.SweepSummary, error) {
 	cur, err := c.cursor(ctx)
 	if err != nil {
 		return nil, err
@@ -905,13 +910,15 @@ func (c *Collector) firstWait(ctx context.Context, interval time.Duration) time.
 	return 0
 }
 
-// StartSweep runs a sweep in the background; false when one is running.
+// StartSweep runs a sweep in the background; false when one is running. The
+// sweep counts as running once StartSweep returns.
 func (c *Collector) StartSweep() bool {
-	if c.running.Load() {
+	if !c.running.CompareAndSwap(false, true) {
 		return false
 	}
 	go func() {
-		if _, err := c.Sweep(context.Background()); err != nil && !errors.Is(err, ErrSweepRunning) {
+		defer c.running.Store(false)
+		if _, err := c.sweep(context.Background()); err != nil {
 			c.log.Error("sweep failed", "error", err)
 		}
 	}()
